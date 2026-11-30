@@ -4,6 +4,8 @@ Notable changes to Backup Chief agent are documented here.
 
 ## [Unreleased]
 
+## [0.24.1]
+
 ### Fixed
 
 - Fixed automatic retention on database jobs that back up more than one database reporting only the first database of each run as still stored. The control plane then showed the other databases' recovery points as removed, which lowered the recovery point count and blocked restoring or browsing them. Retention never removed those snapshots, and the next snapshot recheck after updating restores them in the control plane.
@@ -411,7 +413,8 @@ Notable changes to Backup Chief agent are documented here.
 
 _Initial release._
 
-[Unreleased]: https://github.com/chieftools/backupchief-agent/compare/v0.24.0...HEAD
+[Unreleased]: https://github.com/chieftools/backupchief-agent/compare/v0.24.1...HEAD
+[0.24.1]: https://github.com/chieftools/backupchief-agent/compare/v0.24.0...v0.24.1
 [0.24.0]: https://github.com/chieftools/backupchief-agent/compare/v0.23.0...v0.24.0
 [0.23.0]: https://github.com/chieftools/backupchief-agent/compare/v0.22.0...v0.23.0
 [0.22.0]: https://github.com/chieftools/backupchief-agent/compare/v0.21.2...v0.22.0
