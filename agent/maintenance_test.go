@@ -316,6 +316,47 @@ func TestTargetedForgetExpiresTheWholeDatabaseRunWithoutPolicyPlanning(t *testin
 	}
 }
 
+func TestPolicyForgetReportsEveryDatabaseSnapshotAfterAnchorPlanning(t *testing.T) {
+	expiredAnchor := strings.Repeat("1", 64)
+	expiredPeer := strings.Repeat("2", 64)
+	latestAnchor := strings.Repeat("3", 64)
+	latestPeer := strings.Repeat("4", 64)
+	latestRunID := "01k4p4f7m1r9d3t6v8w2x5y7ze"
+	executor := &scriptedMaintenanceExecutor{results: []restic.Result{
+		{ExitCode: 0, Outcome: "complete", Output: `[{"id":"` + expiredAnchor + `","tags":["backupchief-run:synthetic-run","backupchief-run-anchor"]},{"id":"` + expiredPeer + `","tags":["backupchief-run:synthetic-run"]},{"id":"` + latestAnchor + `","tags":["backupchief-run:` + latestRunID + `","backupchief-run-anchor"]},{"id":"` + latestPeer + `","tags":["backupchief-run:` + latestRunID + `"]}]`},
+		{ExitCode: 0, Outcome: "complete", Output: `[{"remove":[{"id":"` + expiredAnchor + `"}]}]`},
+		{ExitCode: 0, Outcome: "complete"},
+		{ExitCode: 0, Outcome: "complete", Output: `[{"id":"` + latestAnchor + `","tags":["backupchief-run:` + latestRunID + `","backupchief-run-anchor"]},{"id":"` + latestPeer + `","tags":["backupchief-run:` + latestRunID + `"]}]`},
+	}}
+	job := maintenanceExecutionJob(t)
+	job.Type = JobTypeMySQL
+	job.Retention.Last = 1
+	job.Retention.LatestComplete = &CompleteSnapshotProof{
+		RunID: latestRunID, FinishedAt: "2026-09-10T08:00:00.000000Z", SnapshotIDs: []string{latestAnchor, latestPeer},
+	}
+
+	result, _, _, _ := executeMaintenance(
+		context.Background(), executor, 1, maintenanceJournalCommand("forget", job.ID), job, nil,
+		func(MaintenancePlan) error { return nil }, time.Now,
+	)
+
+	if result.Status != "complete" || result.ResultCode != "success" {
+		t.Fatalf("result: %+v", result)
+	}
+	if len(executor.requests) != 4 || executor.requests[1].Operation != "forget_plan" || !reflect.DeepEqual(executor.requests[1].Tags, []string{"backupchief-run-anchor"}) {
+		t.Fatalf("plan request: %+v", executor.requests)
+	}
+	if !reflect.DeepEqual(executor.requests[2].SnapshotIDs, []string{expiredAnchor, expiredPeer}) {
+		t.Fatalf("forget request: %+v", executor.requests[2])
+	}
+	if executor.requests[3].Operation != "snapshots" || len(executor.requests[3].Tags) != 0 {
+		t.Fatalf("post-forget listing must be untagged: %+v", executor.requests[3])
+	}
+	if result.SnapshotEvidence == nil || result.SnapshotEvidence.Scope != "repository" || !reflect.DeepEqual(result.SnapshotEvidenceIDs, []string{latestAnchor, latestPeer}) {
+		t.Fatalf("snapshot evidence: %+v %v", result.SnapshotEvidence, result.SnapshotEvidenceIDs)
+	}
+}
+
 func TestTargetedForgetRefusesAProtectedSnapshotAsOneAction(t *testing.T) {
 	target := strings.Repeat("5", 64)
 	latest := strings.Repeat("6", 64)

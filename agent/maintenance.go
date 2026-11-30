@@ -287,12 +287,14 @@ func executeForget(
 				}
 				sort.Strings(candidateIDs)
 			} else {
-				request.Operation = "forget_plan"
-				request.Retention = &policy
+				// The anchor tag only scopes policy planning; later snapshot listings must stay untagged so they report every snapshot.
+				planRequest := request
+				planRequest.Operation = "forget_plan"
+				planRequest.Retention = &policy
 				if isDatabaseJob(job.Type) {
-					request.Tags = []string{"backupchief-run-anchor"}
+					planRequest.Tags = []string{"backupchief-run-anchor"}
 				}
-				planResult := run(request)
+				planResult := run(planRequest)
 				var parsed bool
 				candidateIDs, parsed = parseForgetCandidates(planResult)
 				if !parsed {
